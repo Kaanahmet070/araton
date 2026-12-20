@@ -12,14 +12,14 @@ Control Center'da yalnızca belirli renkler ve belirli parlaklık adımları var
 2. Windows "bilgisayarınızı korudu" derse **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas. Program ücretli bir imza taşımadığı için bu uyarı çıkar. Kaynak kodun tamamı burada.
 3. İlk açılışta klavyene test renkleri gönderilir. Gördüğünü seç, hazırsın.
 
-Yönetici izni ya da başka bir program gerekmez. Yalnızca Monster'ın **Control Center**'ı kurulu olmalı, çünkü Araton klavyeye onun sürücüsüyle ulaşır. Kurmadan denemek istersen aynı sayfadaki **portable** zip'i kullan.
+Windows 10 (1903 ve sonrası) ya da Windows 11, 64 bit. Yönetici izni gerekmez. Monster'ın **Control Center**'ı kurulu olmalı, çünkü Araton klavyeye onun sürücüsüyle ulaşır. Kurmadan denemek istersen aynı sayfadaki **portable** zip'i kullan.
 
 ## Neler yapar
 
 - **Her renk.** Renk alanından, RGB kaydırıcılarından ya da renk kodundan seç, beğendiklerini kaydet.
 - **Doğru ara tonlar.** LED'ler renkleri ekrandan farklı gösterir. Araton bunu düzeltir; klavyene göre ince ayar da yapabilirsin.
 - **%5 ile %100 arasında kesintisiz parlaklık.**
-- **19 efekt.** Geçiş, Nefes, Gökkuşağı, Kuzey ışıkları, Okyanus, Gün batımı, Şömine, Dalga, Kalp atışı, Yağmur, Fırtına, Tarayıcı, Parti, Dokunuş, Müzik, Ekran, İşlemci, Pil ve Günün saati. Çoğunun hızını, birçoğunun renklerini değiştirebilirsin.
+- **19 efekt.** Geçiş, Nefes, Gökkuşağı, Kuzey ışıkları, Okyanus, Gün batımı, Şömine, Dalga, Kalp atışı, Yağmur, Fırtına, Tarama, Parti, Dokunuş, Müzik, Ekran, İşlemci, Pil ve Günün saati. Çoğunun hızını, birçoğunun renklerini değiştirebilirsin.
 - **Efektin önizlemesi.** Her karttaki şerit, ışığın önümüzdeki 12 saniyede nasıl değişeceğini gösterir.
 - **Saatin yanında çalışır.** Windows ile açılır, bilgisayarı kullanmadığında ışığı söndürebilir.
 
@@ -40,17 +40,17 @@ Monster, laptoplarını farklı üreticilere yaptırır. Araton, **Clevo** taban
 | Desteklenmez (tuş başına ya da 4 bölge RGB) | Tulpar T7 V25.1, V26.x; Semruk S6, S7 V9.x, S8 |
 | Desteklenmez (beyaz ışık) | Huma, Markut'un çoğu |
 
-Liste, herkese açık donanım kayıtlarından ve Monster'ın destek sayfalarından derlendi; hatalı olabilir. Model adından emin olamıyorsan kur ve bak: uygun donanım yoksa Araton bunu söyler ve hiçbir komut göndermez.
+Liste, herkese açık donanım kayıtlarından ve Monster'ın destek sayfalarından derlendi; hatalı olabilir. Emin olamıyorsan kur ve bak: Clevo donanımı yoksa Araton bunu söyler ve hiçbir komut göndermez. Donanım Clevo ama klavye beyaz ışıklı ya da tuş başına RGB ise bunu kendisi anlayamaz; ilk açılıştaki testte **Beyaz ya da hiçbiri** seçeneğini işaretle.
 
-Sende çalıştı mı, çalışmadı mı? [Modelini bildir](https://github.com/Kaanahmet070/araton/issues/new?template=model.yml), listeyi birlikte büyütelim. Gereken bilgiyi **Ayarlar > Bilgisayar bilgisini kopyala** düğmesi hazırlar.
+Sende çalıştı mı, çalışmadı mı? [Modelini bildir](https://github.com/Kaanahmet070/araton/issues/new?template=model.yml), listeyi birlikte büyütelim. Gereken bilgiyi **Ayarlar > Bilgisayar bilgilerini kopyala** düğmesi hazırlar.
 
 ## Güvenli mi
 
 - Araton yalnızca klavye ışığı komutları gönderir. Fan, güç ve diğer ayarlara dokunan bir komut kodda yoktur ve [testler](tests/Program.cs) bunu denetler.
-- İnternete bağlanmaz, veri toplamaz.
+- İnternete bağlanmaz, veri toplamaz. Yalnızca Glimt ile konuşmak için bilgisayarın içinden erişilebilen bir bağlantı noktası (127.0.0.1, UDP 47825) açar.
 - Dokunuş efekti hangi tuşa bastığını okumaz, yalnızca bilgisayarın kullanıldığını görür. Müzik yalnızca ses şiddetine bakar. Ekran efekti görüntüyü anında renge çevirir ve saklamaz.
 - Efekt açıkken Araton'u kapatırsan klavye Control Center'daki rengine döner. Düz renk seçiliyse o renk kalır.
-- Hiçbir efekt saniyede üçten fazla parlayıp sönmez.
+- Efektler saniyede en çok üç kez parlayıp söner. Müzik ve Ekran gibi canlı efektlerde bunu ayrı bir sınırlayıcı sağlar.
 
 ## Sık sorulanlar
 
@@ -72,6 +72,6 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 Derler, testleri çalıştırır, kurulum dosyasını `dist` klasörüne koyar. `Araton.exe --demo` klavye olmadan çalışır. Yeni efekt eklemek için [Effects.cs](src/Araton/Effects.cs) içine bir işlev ve bir satır yeter.
 
-Komutların anlamı için [tuxedo-drivers](https://github.com/tuxedocomputers/tuxedo-drivers) projesinin belgelerinden yararlanıldı. Claude bildirimlerini ve odandaki diğer ışıkları da yönetmek istersen: [Glimt](https://github.com/Kaanahmet070/glimt). İkisi birlikte çalışır.
+Komutların anlamı için [tuxedo-drivers](https://github.com/tuxedocomputers/tuxedo-drivers) projesinin belgelerinden yararlanıldı. Claude bildirimlerini ve odandaki diğer ışıkları da yönetmek istersen: [Glimt](https://github.com/Kaanahmet070/glimt). İkisi aynı anda kurulu olabilir; klavyeyi o sırada biri yönetir.
 
 [MIT lisansı](LICENSE). Araton bağımsız bir projedir; Monster Notebook ve Clevo ile bağlantısı yoktur. Marka adları sahiplerine aittir.

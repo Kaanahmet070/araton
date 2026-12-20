@@ -16,5 +16,6 @@ Invoke-Dotnet msbuild installer -t:MakeSetup -nologo -v:quiet
 $bin = 'src\Araton\bin\Release\net48'
 if (-not (Test-Path "dist\Araton-Setup-$version.exe")) { throw "no setup program was made" }
 Compress-Archive -Path "$bin\Araton.exe", "$bin\Araton.exe.config", LICENSE -DestinationPath "dist\Araton-$version-portable.zip"
-Get-ChildItem dist -File | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist\SHA256SUMS.txt -Encoding ascii
+$sums = Get-ChildItem dist -File | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)`n" }
+Set-Content dist\SHA256SUMS.txt ($sums -join '') -Encoding ascii -NoNewline  # Linux tools stumble over CRLF
 Get-ChildItem dist | Format-Table Name, Length

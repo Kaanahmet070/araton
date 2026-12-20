@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
@@ -12,6 +13,36 @@ namespace Araton
 {
     public enum Status { Starting, Running, Demo, NoControlCenter, NoDevice, GlimtBusy, Failed }
 
+    /// <summary>Music, the screen and the like can flash as fast as they want. This lets one zone brighten again
+    /// only while there were fewer than three flashes in the last second, the limit for photosensitive people.</summary>
+    public sealed class FlashGuard
+    {
+        public const double Step = 0.1;
+        readonly Queue<double> falls = new Queue<double>();
+        double now, low = 1, high;
+        bool up;
+
+        public static double Luminance(Light l) => 0.2126 * l.R + 0.7152 * l.G + 0.0722 * l.B;
+        public Light Pass(Light l, double dt)
+        {
+            now += dt;
+            while (falls.Count > 0 && falls.Peek() < now - 1.05) falls.Dequeue();
+            double y = Luminance(l);
+            if (up)
+            {
+                high = Math.Max(high, y);
+                if (y < high - Step) { up = false; low = y; falls.Enqueue(now); }
+                return l;
+            }
+            low = Math.Min(low, y);
+            if (y <= low + Step) return l;
+            if (falls.Count >= 3) return l * ((low + Step * 0.99) / y);
+            up = true;
+            high = y;
+            return l;
+        }
+    }
+
     /// <summary>Turns settings into frames. Has no clock and no hardware of its own, so tests can run it.</summary>
     public sealed class Mixer
     {
@@ -21,6 +52,7 @@ namespace Araton
         Light[] colors = new Light[0], still = new Light[3], from = new Light[3], last = new Light[3];
         double phase, fade = 1, awake = 1, speed = 1;
         string look = "";
+        readonly FlashGuard[] guards = { new FlashGuard(), new FlashGuard(), new FlashGuard() };
 
         public Tone Tone { get; private set; } = new Settings().Tone();
         public Needs Needs => s.On && s.EffectMode ? effect.Needs : Needs.Nothing;
@@ -43,6 +75,14 @@ namespace Araton
             if (s.EffectMode) phase = 0;
         }
 
+        /// <summary>The plain colours, awake, for all three channels: what may stay behind when Araton leaves.</summary>
+        public static Rgb[] Resting(Settings s)
+        {
+            Tone tone = s.Tone();
+            double level = Math.Pow(s.Brightness, tone.Curve);
+            return Enumerable.Range(0, 3).Select(z => tone.ToLeds(tone.ToLight(Rgb.Parse(s.Colors[s.Zones == 3 ? z : 1])) * level)).ToArray();
+        }
+
         public Light[] Frame(double dt, Inputs inputs, double idle)
         {
             phase += dt * speed;
@@ -56,6 +96,7 @@ namespace Araton
             {
                 double place = s.Zones == 3 ? z / 2.0 : 0.5;
                 Light c = !s.On ? Light.Off : s.EffectMode ? effect.At(phase, place, colors, inputs) : still[s.Zones == 3 ? z : 1];
+                if (s.On && s.EffectMode && effect.Needs != Needs.Nothing) c = guards[z].Pass(c, dt);
                 f[z] = fade < 1 ? Light.Mix(from[z], c * level, Effects.Ease(fade)) : c * level;
             }
             last = f;
@@ -79,7 +120,8 @@ namespace Araton
         Rgb[] test;
         DateTime testUntil;
         volatile Light[] shown = new Light[3];
-        volatile bool keepColor;
+        volatile bool away;
+        volatile int answer;
         volatile Status status = Status.Starting;
         volatile string problem = "";
         IBoard board;
@@ -88,6 +130,7 @@ namespace Araton
         public Status Status => status;
         public string Problem => problem;
         public Light[] Shown => shown;
+        public int Answer => answer;
 
         public Engine(Settings s, bool demo)
         {
@@ -101,7 +144,6 @@ namespace Araton
         {
             Settings copy = s.Copy();
             lock (gate) pending = copy;
-            keepColor = s.On && !s.EffectMode;
             changed.Set();
         }
         /// <summary>Red, green and blue on the three channels for a while, to find out how many zones there are.</summary>
@@ -120,20 +162,29 @@ namespace Araton
             changed.Set();
         }
 
+        /// <summary>Another Windows user is at the keyboard: let go until this one is back.</summary>
+        public void Away(bool yes)
+        {
+            away = yes;
+            changed.Set();
+        }
+
         bool Open()
         {
             if (demo) { board = new DemoBoard(); status = Status.Demo; return true; }
             if (!Board.HasDevice()) { status = Status.NoDevice; return false; }
-            string library = Board.FindLibrary();
-            if (library == null) { status = Status.NoControlCenter; return false; }
+            string[] libraries = Board.FindLibraries();
+            if (libraries.Length == 0) { status = Status.NoControlCenter; return false; }
             if (port == null)
             {
                 Socket p = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ExclusiveAddressUse = true, Blocking = false };
                 try { p.Bind(new IPEndPoint(IPAddress.Loopback, Port)); port = p; }
                 catch (SocketException) { p.Close(); status = Status.GlimtBusy; return false; }
             }
-            board = new Board(library);
+            board = Board.Open(libraries);
             board.Take();
+            answer = board.Answer;
+            if (answer != Board.Packet.Light) Log.Write("the library answered " + answer);
             status = Status.Running;
             return true;
         }
@@ -147,29 +198,39 @@ namespace Araton
                 {
                     try
                     {
-                        if (Open()) { Draw(ref current); return; }
+                        if (!away && Open()) Draw(ref current);
+                        if (away)
+                        {
+                            Release(current);
+                            port?.Close();
+                            port = null;
+                            status = Status.Starting;
+                        }
                     }
                     catch (Exception x)
                     {
                         problem = x.Message;
                         status = Status.Failed;
                         Log.Write("keyboard: " + x);
-                        Release(false);
+                        Release(current);
                     }
-                    quit.WaitOne(3000);
+                    quit.WaitOne(away ? 500 : 3000);
                 }
             }
             finally
             {
-                Release(keepColor);
+                lock (gate) current = pending ?? current;
+                Release(current);
                 port?.Close();
             }
         }
-        void Release(bool keep)
+        void Release(Settings s)
         {
             IBoard b = board;
             board = null;
-            try { b?.GiveBack(keep); } catch (Exception x) { Log.Write("giving the keyboard back: " + x.Message); }
+            s = s ?? new Settings();
+            // the last frame may be a test colour, half a fade or the dark of an unused computer, so write the colour anew
+            try { b?.GiveBack(Mixer.Resting(s), s.On && !s.EffectMode); } catch (Exception x) { Log.Write("giving the keyboard back: " + x.Message); }
         }
 
         void Draw(ref Settings current)
@@ -177,16 +238,22 @@ namespace Araton
             Mixer mixer = new Mixer();
             if (current != null) mixer.Use(current);
             Rgb[] written = null;
+            bool tested = false;
+            Queue<double> again = new Queue<double>();  // when to take the keyboard once more
             Light[] signal = null;
             double signalAt = -9, overlay = 0, wroteAt = 0, before = 0;
             Stopwatch clock = Stopwatch.StartNew();
             DateTime wall = DateTime.UtcNow;
             using (Sensors sensors = new Sensors(!demo))
-                while (!quit.WaitOne(0))
+                while (!quit.WaitOne(0) && !away)
                 {
                     double now = clock.Elapsed.TotalSeconds, dt = Math.Min(0.25, now - before);
                     before = now;
-                    if ((DateTime.UtcNow - wall).TotalSeconds > 5) { board.Take(); written = null; }  // the computer slept: the keyboard forgot
+                    if ((DateTime.UtcNow - wall).TotalSeconds > 5)  // the computer slept: the keyboard forgot, and may not listen at once
+                    {
+                        again.Clear();
+                        foreach (double wait in new[] { 0, 2, 6, 15.0 }) again.Enqueue(now + wait);
+                    }
                     wall = DateTime.UtcNow;
 
                     Settings next;
@@ -198,6 +265,10 @@ namespace Araton
                         if (wall > testUntil) test = null;
                         testing = test;
                     }
+                    // switching on here also helps after the light was turned off with the Fn keys
+                    bool take = testing != null && !tested || next != null && next.On && current != null && !current.On;
+                    if (again.Count > 0 && again.Peek() <= now) { again.Dequeue(); take = true; }
+                    if (take) { board.Take(); written = null; }
                     if (next != null) mixer.Use(current = next);
                     sensors.OneZone = current == null || current.Zones != 3;
                     if (Listen(ref signal)) signalAt = now;
@@ -220,7 +291,8 @@ namespace Araton
                         leds = testing;
                         f = testing.Select(c => Light.Led(c.R, c.G, c.B)).ToArray();
                     }
-                    else if (zones == 1) leds = new[] { leds[1] };  // single-zone keyboards listen to the first channel
+                    else if (zones == 1 && !tested) leds = new[] { leds[1] };  // single-zone keyboards listen to the first channel
+                    tested = testing != null;  // the first frame after a test goes to all three, or its colours would stay
                     shown = f;
 
                     // write what changed; now and then everything, because Control Center may have written in between

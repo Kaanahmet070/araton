@@ -80,7 +80,17 @@ namespace Araton
 
         public static Settings Load()
         {
-            try { return FromJson(File.ReadAllText(FilePath)); } catch (Exception) { return new Settings(); }
+            for (int attempt = 0; ; attempt++)
+                try { return FromJson(File.ReadAllText(FilePath)); }
+                catch (Exception x) when (x is FileNotFoundException || x is DirectoryNotFoundException) { return new Settings(); }
+                catch (Exception x)
+                {
+                    // a virus scanner or backup may hold the file for a moment
+                    if (attempt < 10) { System.Threading.Thread.Sleep(100); continue; }
+                    Log.Write("settings not read: " + x.Message);
+                    try { File.Copy(FilePath, FilePath + ".bad", true); } catch (Exception) { }
+                    return new Settings();
+                }
         }
         public void Save()
         {

@@ -13,15 +13,18 @@ namespace Araton
         void Show(Rgb[] zones);
         /// <summary>Light on, and Control Center's own sleep timer out of the way while Araton draws.</summary>
         void Take();
-        /// <summary>Gives the keyboard back. With keepColor the last colour stays, otherwise Control Center's returns.</summary>
-        void GiveBack(bool keepColor);
+        /// <summary>Gives the keyboard back in Control Center's colours. With keep, or when those are unknown, in the given ones.</summary>
+        void GiveBack(Rgb[] colors, bool keep);
+        /// <summary>What the library returned last. On the board seen so far a command answers with its own number.</summary>
+        int Answer { get; }
     }
 
     public sealed class DemoBoard : IBoard
     {
         public void Show(Rgb[] zones) { }
         public void Take() { }
-        public void GiveBack(bool keepColor) { }
+        public void GiveBack(Rgb[] colors, bool keep) { }
+        public int Answer => 0;
     }
 
     /// <summary>The keyboard light of Clevo-built laptops, through the library that Control Center installs.
@@ -46,7 +49,12 @@ namespace Araton
         }
 
         /// <summary>What Control Center remembers about the keyboard light.</summary>
-        public struct Stored { public Rgb[] Colors; public bool Lit; public int SleepSeconds; }
+        public struct Stored
+        {
+            public Rgb[] Colors; public bool Lit; public int SleepSeconds;
+            /// <summary>False when Control Center never stored a colour or it could not be read: then everything is zero.</summary>
+            public bool Known => Colors.Any(c => !c.Equals(new Rgb()));
+        }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int SetData(int command, byte[] data, int length);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int ReadSettings(int page, int offset, int length, byte[] data);
@@ -56,18 +64,31 @@ namespace Araton
         readonly SetData set;
         readonly ReadSettings read;
 
-        public static string FindLibrary()
+        /// <summary>Every copy of the library on this computer, the best one first.</summary>
+        public static string[] FindLibraries()
         {
             string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-            string found = new[] { "ControlCenter", @"ControlCenter\DCHU", @"ControlCenter\AppInstall" }
-                .Select(f => Path.Combine(programs, f, "InsydeDCHU.dll")).FirstOrDefault(File.Exists);
-            if (found != null) return found;
+            string[] found = new[] { "ControlCenter", @"ControlCenter\DCHU", @"ControlCenter\AppInstall" }
+                .Select(f => Path.Combine(programs, f, "InsydeDCHU.dll")).Where(File.Exists).ToArray();
             try  // newer packages only leave it next to the driver
             {
-                return Directory.GetDirectories(Path.Combine(Environment.SystemDirectory, @"DriverStore\FileRepository"), "acpibridge*")
-                    .Select(d => Path.Combine(d, "InsydeDCHU.dll")).FirstOrDefault(File.Exists);
+                return found.Concat(Directory.GetDirectories(Path.Combine(Environment.SystemDirectory, @"DriverStore\FileRepository"), "acpibridge*")
+                    .Select(d => Path.Combine(d, "InsydeDCHU.dll")).Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc)).ToArray();
             }
-            catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { return null; }
+            catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { return found; }
+        }
+        /// <summary>Opens the first copy that loads.</summary>
+        public static Board Open(string[] libraries)
+        {
+            Exception first = null;
+            foreach (string file in libraries)
+                try { return new Board(file); }
+                catch (Exception x) when (x is Win32Exception || x is EntryPointNotFoundException)
+                {
+                    Log.Write($"{file}: {x.Message}");
+                    first = first ?? x;
+                }
+            throw first ?? new FileNotFoundException();
         }
 
         /// <summary>The firmware device Clevo laptops have. Without it the library has nothing to talk to.</summary>
@@ -94,7 +115,8 @@ namespace Araton
             return Marshal.GetDelegateForFunctionPointer<T>(p);
         }
 
-        void Send(int command, uint value) => set(command, BitConverter.GetBytes(value), 4);
+        public int Answer { get; private set; }
+        void Send(int command, uint value) => Answer = set(command, BitConverter.GetBytes(value), 4);
 
         byte[] Read(int offset, int length)
         {
@@ -120,10 +142,11 @@ namespace Araton
             Send(Packet.Misc, Packet.Sleep(0));
             Send(Packet.Light, Packet.LightOn);
         }
-        public void GiveBack(bool keepColor)
+        public void GiveBack(Rgb[] colors, bool keep)
         {
             Stored s = ReadStored();
-            if (!keepColor)
+            if (keep || !s.Known) Show(colors);
+            else
             {
                 Show(s.Colors);
                 if (!s.Lit) Send(Packet.Light, Packet.LightOff);

@@ -90,9 +90,15 @@ namespace Araton
                 ThreadPool.RegisterWaitForSingleObject(show, (s, t) => Dispatcher.BeginInvoke(new Action(Reveal)), null, -1, false);
                 ThreadPool.RegisterWaitForSingleObject(quit, (s, t) => Dispatcher.BeginInvoke(new Action(Leave)), null, -1, true);
             }
-            SessionEnding += (s, e) => { SaveNow(); Engine.Dispose(); };
+            SessionEnding += (s, e) => { Leaving = true; SaveNow(); tray.Dispose(); Engine.Dispose(); };
+            SystemEvents.SessionSwitch += SessionSwitched;
             if (!hidden) Reveal();
             Run();
+        }
+        void SessionSwitched(object o, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.ConsoleDisconnect || e.Reason == SessionSwitchReason.RemoteDisconnect) Engine.Away(true);
+            if (e.Reason == SessionSwitchReason.ConsoleConnect || e.Reason == SessionSwitchReason.RemoteConnect) Engine.Away(false);
         }
         public void Reveal()
         {
@@ -107,6 +113,7 @@ namespace Araton
             SaveNow();
             tray.Visible = false;
             tray.Dispose();
+            SystemEvents.SessionSwitch -= SessionSwitched;
             window.Close();
             Engine.Dispose();
             Shutdown();
@@ -184,7 +191,7 @@ namespace Araton
             if (Settings.TrayHintShown) return;
             Settings.TrayHintShown = true;
             Changed();
-            tray.ShowBalloonTip(6000, "Araton", T.S("Işıkların çalışmaya devam etsin diye saatin yanında açık kalıyorum.", "Still running next to the clock, so your light keeps going."), Forms.ToolTipIcon.None);
+            tray.ShowBalloonTip(6000, "Araton", T.S("Araton saatin yanında çalışmaya devam ediyor. Kapatmak için simgesine sağ tıkla.", "Araton is still running next to the clock. Right-click its icon to quit."), Forms.ToolTipIcon.None);
         }
 
         // ---------------------------------------------------------------- start with Windows
@@ -219,7 +226,7 @@ namespace Araton
             b.AppendLine($"Laptop: {Bios("SystemManufacturer")} / {Bios("SystemProductName")} / {Bios("BaseBoardProduct")}");
             b.AppendLine($"BIOS: {Bios("BIOSVersion")}");
             b.AppendLine($"Status: {Engine.Status} {Engine.Problem}".TrimEnd());
-            b.AppendLine($"Clevo device: {(Board.HasDevice() ? "yes" : "no")}, library: {Board.FindLibrary() ?? "no"}, zones: {Settings.Zones}");
+            b.AppendLine($"Clevo device: {(Board.HasDevice() ? "yes" : "no")}, library: {Board.FindLibraries().FirstOrDefault() ?? "no"}, answer: {Engine.Answer}, zones: {Settings.Zones}");
             return b.ToString();
         }
 

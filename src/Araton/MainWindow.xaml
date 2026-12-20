@@ -6,7 +6,7 @@
     <Grid Margin="32,20,32,0">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 
-      <DockPanel LastChildFill="False">
+      <DockPanel x:Name="Header" LastChildFill="False">
         <CheckBox x:Name="Power" DockPanel.Dock="Left" Style="{StaticResource Switch}" FontFamily="{StaticResource Caps}" FontSize="18" Click="PowerClick"/>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <TextBlock x:Name="BrightLabel" Text="{a:T 'Parlaklık', 'Brightness'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -19,20 +19,21 @@
 
       <Border x:Name="Banner" Grid.Row="2" Background="{StaticResource Raised}" CornerRadius="10" Padding="18,14" Margin="0,0,0,16" Visibility="Collapsed">
         <DockPanel>
-          <WrapPanel x:Name="BannerButtons" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          <StackPanel x:Name="BannerButtons" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"/>
           <StackPanel><TextBlock x:Name="BannerHead" Style="{StaticResource Head}" FontSize="16"/><TextBlock x:Name="BannerText" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel>
         </DockPanel>
       </Border>
 
       <StackPanel x:Name="Tabs" Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,14">
         <RadioButton x:Name="ColorTab" GroupName="Tab" Style="{StaticResource Tab}" Content="{a:T 'Renk', 'Colour'}" Checked="TabChecked"/>
-        <RadioButton x:Name="EffectTab" GroupName="Tab" Style="{StaticResource Tab}" Content="{a:T 'Efekt', 'Effects'}" Checked="TabChecked"/>
+        <RadioButton x:Name="EffectTab" GroupName="Tab" Style="{StaticResource Tab}" Content="{a:T 'Efektler', 'Effects'}" Checked="TabChecked"/>
         <RadioButton x:Name="SettingsTab" GroupName="Tab" Style="{StaticResource Tab}" Content="{a:T 'Ayarlar', 'Settings'}" Checked="TabChecked"/>
       </StackPanel>
 
       <!-- one colour -->
       <ScrollViewer x:Name="ColorPage" Grid.Row="4" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
         <StackPanel Margin="0,0,0,24">
+          <TextBlock x:Name="Playing" Style="{StaticResource Note}" Margin="0,0,0,12"/>
           <StackPanel x:Name="ZoneRow" Orientation="Horizontal" Margin="0,0,0,8">
             <RadioButton GroupName="Zone" Tag="-1" Style="{StaticResource Choice}" Content="{a:T 'Bütün klavye', 'Whole keyboard'}" IsChecked="True" Checked="ZoneChecked"/>
             <RadioButton GroupName="Zone" Tag="0" Style="{StaticResource Choice}" Content="{a:T 'Sol', 'Left'}" Checked="ZoneChecked"/>
@@ -48,9 +49,9 @@
       <!-- effects -->
       <Grid x:Name="EffectPage" Grid.Row="4" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><UniformGrid x:Name="EffectGrid" Columns="3" VerticalAlignment="Top" Margin="0,0,10,20"/></ScrollViewer>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><UniformGrid x:Name="EffectGrid" KeyboardNavigation.TabNavigation="Once" Columns="3" VerticalAlignment="Top" Margin="0,0,10,20"/></ScrollViewer>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="22,0,0,0">
-          <StackPanel Margin="0,0,0,24">
+          <StackPanel Margin="0,0,12,24">
             <TextBlock x:Name="EffectName" Style="{StaticResource Head}" FontSize="22"/>
             <TextBlock x:Name="EffectAbout" Style="{StaticResource Note}" Margin="0,6,0,18"/>
             <StackPanel x:Name="SpeedRow" Margin="0,0,0,14">
@@ -79,13 +80,14 @@
 
             <TextBlock Style="{StaticResource Head}" FontSize="16" Text="{a:T 'Klavye türü', 'Keyboard type'}"/>
             <TextBlock Style="{StaticResource Note}" Margin="0,4,0,10" Text="{a:T 'Emin değilsen dene: klavyede test renkleri görünür.', 'Not sure? Run the test: the keyboard shows test colours.'}"/>
-            <WrapPanel Margin="0,0,0,18">
+            <WrapPanel>
               <RadioButton x:Name="OneZone" GroupName="Zones" Tag="1" Style="{StaticResource Choice}" Content="{a:T 'Tek renk', 'One colour'}" Click="ZonesClick"/>
               <RadioButton x:Name="ThreeZones" GroupName="Zones" Tag="3" Style="{StaticResource Choice}" Content="{a:T 'Üç bölge', 'Three zones'}" Click="ZonesClick"/>
-              <Button x:Name="TestButton" Content="{a:T 'Klavyeyi dene', 'Test the keyboard'}" Padding="12,6" Margin="0,0,0,6" Click="TestClick"/>
             </WrapPanel>
+            <Button x:Name="TestButton" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{a:T 'Klavyeyi dene', 'Test the keyboard'}" Click="TestClick"/>
+            <TextBlock x:Name="TestNote" Style="{StaticResource Note}" Margin="0,6,0,0" Text="{a:T 'Klavye bağlanınca deneyebilirsin.', 'Available once the keyboard is connected.'}"/>
 
-            <TextBlock Style="{StaticResource Head}" FontSize="16" Text="Dil / Language"/>
+            <TextBlock Style="{StaticResource Head}" FontSize="16" Margin="0,24,0,0" Text="Dil / Language"/>
             <WrapPanel Margin="0,10,0,0">
               <RadioButton x:Name="Turkish" GroupName="Lang" Tag="tr" Style="{StaticResource Choice}" Content="Türkçe" Click="LanguageClick"/>
               <RadioButton x:Name="English" GroupName="Lang" Tag="en" Style="{StaticResource Choice}" Content="English" Click="LanguageClick"/>
@@ -93,7 +95,7 @@
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Style="{StaticResource Head}" FontSize="16" Text="{a:T 'Renk ayarı', 'Colour tuning'}"/>
-            <TextBlock Style="{StaticResource Note}" Margin="0,4,0,12" Text="{a:T 'Klavyedeki renk ekrandakine benzemiyorsa kullan. Beyaz mavimsi duruyorsa maviyi azalt; ara tonlar soluksa tonu koyulaştır.', 'Use this if the keyboard does not match the screen. If white looks bluish, lower blue; if mid-tones look pale, deepen the tones.'}"/>
+            <TextBlock Style="{StaticResource Note}" Margin="0,4,0,12" Text="{a:T 'Klavyedeki renk ekrandakine benzemiyorsa kullan. Beyaz mavimsi duruyorsa maviyi azalt; ara renkler soluksa Ara tonlar ayarını sağa kaydır.', 'Use this if the keyboard does not match the screen. If white looks bluish, lower blue; if in-between colours look pale, move Mid-tones right.'}"/>
             <Grid x:Name="Tuning">
               <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
               <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
@@ -126,16 +128,17 @@
       <!-- first start: which kind of keyboard is this? -->
       <StackPanel x:Name="Wizard" Grid.Row="3" Grid.RowSpan="2" Visibility="Collapsed" Margin="0,40,0,24">
         <TextBlock Style="{StaticResource Head}" FontSize="24" Text="{a:T 'Klavyen şu an nasıl görünüyor?', 'What does your keyboard look like right now?'}"/>
-        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,18" Text="{a:T 'Klavyene test renkleri gönderiyoruz. Gördüğünü seç, Araton kendini klavyene göre ayarlasın.', 'We are sending test colours. Choose what you see and Araton adapts to your keyboard.'}"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,18" Text="{a:T 'Klavyene test renkleri gönderiliyor. Gördüğünü seç, Araton kendini ona göre ayarlasın.', 'Your keyboard is being sent test colours. Choose what you see and Araton adapts to it.'}"/>
         <WrapPanel>
-          <Button Tag="1" Padding="18,14" Margin="0,0,10,10" Click="WizardClick"><StackPanel>
-            <Border Width="180" Height="26" CornerRadius="4" Background="#FF2A1F"/><TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Text="{a:T 'Tamamı tek renk', 'All one colour'}"/></StackPanel></Button>
-          <Button Tag="3" Padding="18,14" Margin="0,0,10,10" Click="WizardClick"><StackPanel>
+          <Button x:Name="WizardFirst" AutomationProperties.Name="{a:T 'Tamamı kırmızı', 'All red'}" Tag="1" Padding="18,14" Margin="0,0,10,10" Click="WizardClick"><StackPanel>
+            <Border Width="180" Height="26" CornerRadius="4" Background="#FF2A1F"/><TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Text="{a:T 'Tamamı kırmızı', 'All red'}"/></StackPanel></Button>
+          <Button AutomationProperties.Name="{a:T 'Kırmızı, yeşil, mavi', 'Red, green, blue'}" Tag="3" Padding="18,14" Margin="0,0,10,10" Click="WizardClick"><StackPanel>
             <UniformGrid Columns="3" Width="180" Height="26"><Border CornerRadius="4,0,0,4" Background="#FF2A1F"/><Border Background="#21D94B"/><Border CornerRadius="0,4,4,0" Background="#2F62FF"/></UniformGrid>
             <TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Text="{a:T 'Kırmızı, yeşil, mavi', 'Red, green, blue'}"/></StackPanel></Button>
-          <Button Tag="0" Padding="18,14" Margin="0,0,10,10" Click="WizardClick"><StackPanel>
-            <Border Width="180" Height="26" CornerRadius="4" BorderBrush="{StaticResource Edge}" BorderThickness="1"/><TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Text="{a:T 'Bunlardan hiçbiri', 'None of these'}"/></StackPanel></Button>
+          <Button AutomationProperties.Name="{a:T 'Beyaz ya da hiçbiri', 'White or none of these'}" Tag="0" Padding="18,14" Margin="0,0,10,10" Click="WizardClick"><StackPanel>
+            <Border Width="180" Height="26" CornerRadius="4" BorderBrush="{StaticResource Edge}" BorderThickness="1"/><TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Text="{a:T 'Beyaz ya da hiçbiri', 'White or none of these'}"/></StackPanel></Button>
         </WrapPanel>
+        <Button x:Name="WizardCancel" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{a:T 'Vazgeç', 'Cancel'}" Click="WizardCancelClick"/>
       </StackPanel>
     </Grid>
   </Grid>

@@ -36,9 +36,9 @@ namespace Araton
             BuildEffects();
             Refresh();
             screen.Tick += (s, e) => Tick();
-            IsVisibleChanged += (s, e) => { screen.IsEnabled = IsVisible; if (!IsVisible) StopTest(); };
+            IsVisibleChanged += (s, e) => { screen.IsEnabled = IsVisible; told = null; if (!IsVisible) { StopTest(); ShowPage(); } };
             SourceInitialized += (s, e) => DarkTitle();
-            SizeChanged += (s, e) => Keys.MaxHeight = Math.Max(150, ActualHeight * 0.38);
+            SizeChanged += (s, e) => Keys.MaxHeight = Math.Max(140, ActualHeight * (ActualHeight < 720 ? 0.25 : 0.38));
             Height = Math.Min(Height, SystemParameters.WorkArea.Height - 16);  // high scaling leaves little room
             PreviewKeyDown += (s, e) =>
             {
@@ -70,35 +70,41 @@ namespace Araton
             if (testing && (DateTime.UtcNow - testSent).TotalSeconds > 1) { testSent = DateTime.UtcNow; app.Engine.Test(2.5); }
             if (told != app.Engine.Status) { told = app.Engine.Status; Tell(); }
         }
-        void Tell()
+        void Say(string head, string text, params (string Text, Action Act)[] buttons)
         {
+            BannerHead.Text = head; BannerText.Text = text;
+            Banner.Visibility = Visibility.Visible;
             BannerButtons.Children.Clear();
-            void Say(string head, string text, string button = null, Action act = null)
+            foreach ((string name, Action act) in buttons)
             {
-                BannerHead.Text = head; BannerText.Text = text;
-                Banner.Visibility = Visibility.Visible;
-                if (button == null) return;
-                Button b = new Button { Content = button, Background = Paint.Res("Hover") };
+                Button b = new Button { Content = name, Background = Paint.Res("Hover"), Margin = new Thickness(0, 3, 0, 3) };
                 b.Click += (s, e) => act();
                 BannerButtons.Children.Add(b);
             }
+        }
+        bool CanTest => app.Engine.Status == Status.Running || app.Engine.Status == Status.Demo;
+        void Tell()
+        {
+            TestButton.IsEnabled = CanTest;
+            TestNote.Visibility = CanTest ? Visibility.Collapsed : Visibility.Visible;
             switch (app.Engine.Status)
             {
                 case Status.NoDevice:
                     Say(Tr("Bu bilgisayarın klavyesi desteklenmiyor", "This computer's keyboard is not supported"),
                         Tr("Araton, Clevo tabanlı Monster modellerinde çalışır. Bu bilgisayarda o donanım yok. Renklere ve efektlere burada yine de bakabilirsin.",
                            "Araton works on Monster models built by Clevo. This computer does not have that hardware. You can still look at the colours and effects here."),
-                        Tr("Desteklenen modeller", "Supported models"), () => Open(App.Site + "#modeller"));
+                        (Tr("Desteklenen modeller", "Supported models"), () => Open(App.Site + "#modeller")));
                     break;
                 case Status.NoControlCenter:
                     Say(Tr("Control Center kurulu değil", "Control Center is not installed"),
                         Tr("Araton klavyeye Control Center'ın sürücüsüyle ulaşır. Monster destek sayfasında modelini bul, Control Center'ı kur. Araton kendiliğinden bağlanır.",
                            "Araton reaches the keyboard through Control Center's driver. Find your model on Monster's support page and install Control Center. Araton then connects by itself."),
-                        Tr("Destek sayfasını aç", "Open support page"), () => Open("https://support.monsternotebook.com/tr/"));
+                        (Tr("Destek sayfasını aç", "Open support page"), () => Open("https://support.monsternotebook.com/tr/")));
                     break;
                 case Status.GlimtBusy:
-                    Say(Tr("Klavyeyi şu an Glimt yönetiyor", "Glimt is using the keyboard right now"),
-                        Tr("Glimt'te laptop klavyesi efektini kapat. Araton birkaç saniye içinde devralır.", "Turn off the laptop keyboard effect in Glimt. Araton takes over within seconds."));
+                    Say(Tr("Klavyeyi şu an başka bir program yönetiyor", "Another program is using the keyboard right now"),
+                        Tr("Glimt açıksa laptop klavyesi efektini kapat. Bu bilgisayarın başka bir kullanıcısında Araton açıksa onu kapat. Araton birkaç saniye içinde devralır.",
+                           "If Glimt is open, turn off its laptop keyboard effect. If another user of this computer has Araton open, close that one. Araton takes over within seconds."));
                     break;
                 case Status.Failed:
                     Say(Tr("Klavyeye ulaşılamadı", "The keyboard could not be reached"),
@@ -126,10 +132,11 @@ namespace Araton
             FillSaved();
             foreach (Effect e in Effects.All)
             {
-                tiles[e.Id].Tile.IsChecked = e.Id == S.Effect;
+                tiles[e.Id].Tile.IsChecked = S.EffectMode && e.Id == S.Effect;
                 tiles[e.Id].Strip.Draw(e, S);
             }
             FillEffect();
+            FillPlaying();
 
             Startup.IsChecked = app.StartsWithWindows;
             foreach (RadioButton b in IdleRow.Children) b.IsChecked = (int)b.Tag == S.IdleSeconds;
@@ -139,7 +146,7 @@ namespace Araton
             English.IsChecked = !T.Turkish;
             Curve.Value = S.Curve; Red.Value = S.Red; Green.Value = S.Green; Blue.Value = S.Blue;
             TuneTexts();
-            CopyReport.Content = Tr("Bilgisayar bilgisini kopyala", "Copy computer details");
+            CopyReport.Content = CopyText;
             AboutText.Text = Tr($"Araton {App.Version}. İnternete bağlanmaz, veri toplamaz. Monster Notebook ile bağlantısı yoktur.",
                 $"Araton {App.Version}. Never goes online, collects nothing. Not affiliated with Monster Notebook.");
             if (!testing && ColorTab.IsChecked != true && EffectTab.IsChecked != true && SettingsTab.IsChecked != true)
@@ -147,6 +154,7 @@ namespace Araton
             filling = false;
             ShowPage();
         }
+        static string Number(double v) => v.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo(T.Turkish ? "tr-TR" : "en-GB"));
         static string Percent(double v) => T.Turkish ? $"%{v * 100:0}" : $"{v * 100:0}%";
         void Change(Action change)
         {
@@ -159,12 +167,14 @@ namespace Araton
         void ShowPage()
         {
             Visibility On(bool v) => v && !testing ? Visibility.Visible : Visibility.Collapsed;
+            Header.Visibility = On(true);
             Tabs.Visibility = On(true);
             ColorPage.Visibility = On(ColorTab.IsChecked == true);
             EffectPage.Visibility = On(EffectTab.IsChecked == true);
             SettingsPage.Visibility = On(SettingsTab.IsChecked == true);
             Keys.Visibility = On(true);  // during the test only the real keyboard should be looked at
             Wizard.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
+            WizardCancel.Visibility = S.Zones != 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         public void ShowTab(string name)
         {
@@ -184,6 +194,7 @@ namespace Araton
         {
             for (int z = 0; z < 3; z++) if (zone < 0 || zone == z) S.Colors[z] = c.ToString();
             Lit(false);
+            FillPlus(c);
         });
         void Lit(bool effect)
         {
@@ -191,6 +202,17 @@ namespace Araton
             S.On = true;
             Power.IsChecked = true;
             Power.Content = Tr("Işık açık", "Light on");
+            bool before = filling;
+            filling = true;
+            foreach (Effect e in Effects.All) tiles[e.Id].Tile.IsChecked = effect && e.Id == S.Effect;
+            filling = before;
+            FillPlaying();
+        }
+        void FillPlaying()
+        {
+            Effect e = Effects.Get(S.Effect);
+            Playing.Visibility = S.EffectMode ? Visibility.Visible : Visibility.Collapsed;
+            Playing.Text = Tr($"Şu an {e.NameTr} efekti seçili. Renk seçersen klavye düz renge geçer.", $"The {e.NameEn} effect is on. Picking a colour switches to plain colour.");
         }
         void ZoneChecked(object s, RoutedEventArgs e)
         {
@@ -199,6 +221,16 @@ namespace Araton
             filling = true;
             Picker.Set(Rgb.Parse(S.Colors[zone < 0 ? 1 : zone]));
             filling = false;
+            FillPlus(Picker.Color);
+        }
+        Swatch plus;
+        void FillPlus(Rgb c)
+        {
+            bool full = S.Saved.Length >= 24, has = S.Saved.Contains(c.ToString());
+            plus.IsEnabled = !full && !has;
+            string tip = has ? Tr("Bu renk zaten kayıtlı", "Already saved") : full ? Tr("En çok 24 renk kaydedilir. Yer açmak için birini sil.", "Up to 24 colours. Remove one to make room.") : Tr("Bu rengi kaydet", "Save this colour");
+            plus.ToolTip = tip;
+            AutomationProperties.SetHelpText(plus, tip);
         }
         void FillSaved()
         {
@@ -206,14 +238,13 @@ namespace Araton
             foreach (string code in S.Saved)
             {
                 Rgb c = Rgb.Parse(code);
-                Swatch b = new Swatch("", Paint.Brush(c), code, Tr($"{code}. Silmek için sağ tıkla.", $"{code}. Right-click to remove."));
+                Swatch b = new Swatch("", Paint.Brush(c), code, Tr($"{code}. Silmek için sağ tıkla ya da Delete tuşuna bas.", $"{code}. Right-click or press Delete to remove."));
                 b.Click += (s, e) => { Picker.Set(c); PickColor(c); };
                 b.OnRemove(() => Change(() => { S.Saved = S.Saved.Where(x => x != code).ToArray(); FillSaved(); }));
                 SavedRow.Children.Add(b);
             }
-            if (S.Saved.Length >= 24) return;
             string add = Tr("Bu rengi kaydet", "Save this colour");
-            Swatch plus = new Swatch("+", null, add, add);
+            plus = new Swatch("+", null, add, add);
             plus.Click += (s, e) => Change(() =>
             {
                 string code = Picker.Color.ToString();
@@ -221,6 +252,7 @@ namespace Araton
                 FillSaved();
             });
             SavedRow.Children.Add(plus);
+            FillPlus(Picker.Color);
         }
 
         // ---------------------------------------------------------------- effects
@@ -238,7 +270,7 @@ namespace Araton
                 AutomationProperties.SetHelpText(tile, Tr(e.AboutTr, e.AboutEn));
                 tile.Click += (s, a) => Change(() => { S.Effect = e.Id; Lit(true); FillEffect(); });
                 // arrow keys move the choice in a radio group without a click
-                tile.Checked += (s, a) => { if (!filling && S.Effect != e.Id) Change(() => { S.Effect = e.Id; Lit(true); FillEffect(); }); };
+                tile.Checked += (s, a) => { if (!filling && (S.Effect != e.Id || !S.EffectMode)) Change(() => { S.Effect = e.Id; Lit(true); FillEffect(); }); };
                 EffectGrid.Children.Add(tile);
                 tiles[e.Id] = (tile, strip);
             }
@@ -263,6 +295,7 @@ namespace Araton
             t.Triggers.Add(over);
             t.Triggers.Add(on);
             s.Setters.Add(new Setter(TemplateProperty, t));
+            s.Setters.Add(new Setter(ForegroundProperty, Paint.Res("Ink")));
             s.Setters.Add(new Setter(CursorProperty, Cursors.Hand));
             s.Setters.Add(new Setter(FocusVisualStyleProperty, Application.Current.FindResource("Focus")));
             s.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
@@ -278,7 +311,7 @@ namespace Araton
             EffectAbout.Text = Tr(e.AboutTr, e.AboutEn);
             SpeedRow.Visibility = e.HasSpeed ? Visibility.Visible : Visibility.Collapsed;
             Speed.Value = Math.Log(o.Speed, 2);
-            SpeedText.Text = $"{o.Speed:0.00}×";
+            SpeedText.Text = Number(o.Speed) + "×";
             EffectColors.Visibility = e.MaxColors > 0 ? Visibility.Visible : Visibility.Collapsed;
             EffectReset.Visibility = e.HasSpeed || e.MaxColors > 0 ? Visibility.Visible : Visibility.Collapsed;
             EffectSwatches.Children.Clear();
@@ -289,7 +322,7 @@ namespace Araton
                 string code = o.Colors[i];
                 bool removable = list && o.Colors.Length > 1;
                 Swatch b = new Swatch("", Paint.Brush(Rgb.Parse(code)), Tr($"{i + 1}. renk, {code}", $"Colour {i + 1}, {code}"),
-                    removable ? Tr("Değiştirmek için tıkla, silmek için sağ tıkla", "Click to change, right-click to remove") : Tr("Değiştirmek için tıkla", "Click to change"));
+                    removable ? Tr("Değiştirmek için tıkla, silmek için sağ tıkla ya da Delete tuşuna bas", "Click to change, right-click or press Delete to remove") : Tr("Değiştirmek için tıkla", "Click to change"));
                 b.Click += (s, a) => EditColor(b, e, at);
                 if (removable) b.OnRemove(() => Change(() => { o.Colors = o.Colors.Where((c, n) => n != at).ToArray(); EffectChanged(e); }));
                 EffectSwatches.Children.Add(b);
@@ -347,7 +380,7 @@ namespace Araton
             Effect e = Effects.Get(S.Effect);
             EffectOptions o = S.For(e);
             o.Speed = Math.Round(Math.Max(Effects.MinSpeed, Math.Min(Effects.MaxSpeed, Math.Pow(2, Speed.Value))), 2);
-            SpeedText.Text = $"{o.Speed:0.00}×";
+            SpeedText.Text = Number(o.Speed) + "×";
             Lit(true);
             tiles[e.Id].Strip.Draw(e, S);
         });
@@ -372,7 +405,7 @@ namespace Araton
         void LanguageClick(object s, RoutedEventArgs e) => app.SetLanguage((string)((RadioButton)s).Tag);
         void TuneTexts()
         {
-            CurveText.Text = $"{Curve.Value:0.00}";
+            CurveText.Text = Number(Curve.Value);
             RedText.Text = Percent(Red.Value); GreenText.Text = Percent(Green.Value); BlueText.Text = Percent(Blue.Value);
         }
         void TuneChanged(object s, RoutedPropertyChangedEventArgs<double> e) => Change(() =>
@@ -387,14 +420,16 @@ namespace Araton
             S.Curve = d.Curve; S.Red = d.Red; S.Green = d.Green; S.Blue = d.Blue;
             Refresh();
         });
-        void CopyReportClick(object s, RoutedEventArgs e)
+        static string CopyText => Tr("Bilgisayar bilgilerini kopyala", "Copy computer details");
+        void CopyReportClick(object s, RoutedEventArgs e) => Copy(CopyReport);
+        void Copy(Button b)
         {
             try
             {
                 Clipboard.SetDataObject(app.Report(), true);
-                CopyReport.Content = Tr("Kopyalandı", "Copied");
+                b.Content = Tr("Kopyalandı", "Copied");
             }
-            catch (ExternalException) { CopyReport.Content = Tr("Kopyalanamadı, yeniden dene", "Not copied, try again"); }
+            catch (ExternalException) { b.Content = Tr("Kopyalanamadı, yeniden dene", "Not copied, try again"); }
         }
         void GitHubClick(object s, RoutedEventArgs e) => Open(App.Site);
         void QuitClick(object s, RoutedEventArgs e) => app.Leave();
@@ -408,7 +443,9 @@ namespace Araton
         {
             testing = true;
             testSent = DateTime.MinValue;
+            Banner.Visibility = Visibility.Collapsed;
             ShowPage();
+            Dispatcher.BeginInvoke(new Action(() => WizardFirst.Focus()), DispatcherPriority.Input);
         }
         void StopTest()
         {
@@ -418,23 +455,27 @@ namespace Araton
         }
         void TestClick(object s, RoutedEventArgs e)
         {
-            if (app.Engine.Status == Status.Running || app.Engine.Status == Status.Demo) StartTest();
-            else Banner.BringIntoView();
+            if (CanTest) StartTest();
+        }
+        void WizardCancelClick(object s, RoutedEventArgs e)
+        {
+            StopTest();
+            ShowPage();
         }
         void WizardClick(object s, RoutedEventArgs e)
         {
             int answer = int.Parse((string)((Button)s).Tag);
             StopTest();
-            Change(() => S.Zones = answer == 3 ? 3 : 1);
+            Change(() => S.Zones = answer != 0 ? answer : S.Zones == 0 ? 1 : S.Zones);
             if (answer != 0) ColorTab.IsChecked = true;
             Refresh();
             if (answer != 0) return;
             SettingsTab.IsChecked = true;
-            BannerButtons.Children.Clear();
-            BannerHead.Text = Tr("Klavyen renk komutlarına yanıt vermedi", "Your keyboard did not answer the colour commands");
-            BannerText.Text = Tr("Önce Fn tuşlarıyla klavye ışığını açıp yeniden dene. Yine olmazsa klavyen yalnızca beyaz ışıklı ya da tuş başına RGB olabilir; Araton bu türleri henüz desteklemiyor. Aşağıdan bilgisayar bilgisini kopyalayıp GitHub sayfasında paylaşırsan destek eklemeye yardımcı olur.",
-                "First turn the keyboard light on with the Fn keys and try again. If that does not help, your keyboard may be white-only or per-key RGB, which Araton does not support yet. Copying the computer details below and sharing them on the GitHub page helps add support.");
-            Banner.Visibility = Visibility.Visible;
+            Say(Tr("Klavyen renk komutlarına yanıt vermedi", "Your keyboard did not answer the colour commands"),
+                Tr("Önce Fn tuşlarıyla klavye ışığını açıp yeniden dene. Yine olmazsa klavyen yalnızca beyaz ışıklı ya da tuş başına RGB olabilir; Araton bu türleri henüz desteklemiyor. Bilgisayar bilgilerini kopyalayıp GitHub sayfasında paylaşırsan destek eklemeye yardımcı olur.",
+                   "First turn the keyboard light on with the Fn keys and try again. If that does not help, your keyboard may be white-only or per-key RGB, which Araton does not support yet. Copying the computer details and sharing them on the GitHub page helps add support."),
+                (Tr("Yeniden dene", "Try again"), StartTest),
+                (CopyText, () => Copy((Button)BannerButtons.Children[1])));
         }
     }
 }

@@ -11,7 +11,7 @@ body:
   - type: textarea
     attributes:
       label: Bilgisayar bilgisi / Computer details
-      description: "Araton > Ayarlar > Bilgisayar bilgisini kopyala, sonra buraya yapıştır. Kişisel bilgi içermez. / Settings > Copy computer details, then paste. Contains nothing personal."
+      description: "Araton > Ayarlar > Bilgisayar bilgilerini kopyala, sonra buraya yapıştır. Kişisel bilgi içermez. / Settings > Copy computer details, then paste. Contains nothing personal."
       render: text
     validations: { required: true }
   - type: textarea

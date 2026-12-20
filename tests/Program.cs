@@ -18,6 +18,7 @@ static class Program
         EffectRules();
         SettingsSurvive();
         MixerFades();
+        Guard();
         Signals();
         Check("a screen of one colour gives that colour", Near(Sensors.Average(Enumerable.Repeat(new byte[] { 0, 0, 255, 0 }, 48 * 27).SelectMany(x => x).ToArray(), 48, 27, 0, 16), new Light(1, 0, 0)));
         Console.WriteLine(failed == 0 ? "all good" : failed + " failed");
@@ -128,6 +129,8 @@ static class Program
         Check("sleeps when unused", Max(last[1]) == 0 && !m.Moving);
         Run(1, 0);
         Check("wakes when touched", Max(last[1]) > 0.99);
+        Check("the colour left behind is the awake one", m.Tone.ToLeds(last[1]).Equals(Mixer.Resting(s)[1]) && Mixer.Resting(s).Length == 3);
+        Check("an empty Control Center memory is noticed", !new Board.Stored { Colors = new Rgb[3] }.Known && new Board.Stored { Colors = new[] { new Rgb(), new Rgb(0, 0, 1), new Rgb() } }.Known);
         s.On = false;
         m.Use(s.Copy());
         Run(1);
@@ -138,6 +141,28 @@ static class Program
         Check("effects keep moving", m.Moving && Max(last[1]) > 0.01);
     }
     static Light[] last;
+    /// <summary>Whatever comes in, at most three flashes a second go out.</summary>
+    static void Guard()
+    {
+        Random r = new Random(7);
+        foreach ((string name, Func<double, double> wave) in new (string, Func<double, double>)[] {
+            ("beats, 2 a second", t => Math.Exp(-5 * (t * 2 % 1))), ("beats, 6 a second", t => Math.Exp(-5 * (t * 6 % 1))),
+            ("strobe, 13 a second", t => t * 13 % 1 < 0.5 ? 1 : 0), ("noise", t => r.NextDouble()) })
+        {
+            FlashGuard g = new FlashGuard();
+            List<double> falls = new List<double>();
+            double low = 1, high = 0, most = 0; bool up = false; int worst = 0;
+            for (int i = 0; i < 30 * 60; i++)
+            {
+                double t = i / 30.0, v = wave(t), y = FlashGuard.Luminance(g.Pass(new Light(v, v, v), 1 / 30.0));
+                most = Math.Max(most, y);
+                if (!up) { low = Math.Min(low, y); if (y > low + 0.1) { up = true; high = y; } }
+                else { high = Math.Max(high, y); if (y < high - 0.1) { up = false; low = y; falls.Add(t); } }
+                worst = Math.Max(worst, falls.Count(f => f > t - 1));
+            }
+            Check($"{name}: {worst} flashes a second get through", worst <= 3 && worst >= 2 && most > 0.8);
+        }
+    }
     static void Signals()
     {
         Light[] s = Engine.ParseSignal("{\"cmd\": \"signal\", \"colors\": [[255, 0, 0], [0, 999, 0], [0, 0, 127.5]]}");

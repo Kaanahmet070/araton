@@ -349,7 +349,12 @@ namespace Araton
         public Swatch(string content, Brush fill, string name, string tip)
         {
             Margin = new Thickness(0, 0, 8, 8);
+            Foreground = Paint.Res("Ink");
+            Cursor = Cursors.Hand;
+            FocusVisualStyle = (Style)Application.Current.FindResource("Focus");
             ToolTip = tip;
+            ToolTipService.SetShowOnDisabled(this, true);
+            IsEnabledChanged += (s, e) => Opacity = IsEnabled ? 1 : 0.45;
             AutomationProperties.SetName(this, name);
             AutomationProperties.SetHelpText(this, tip);
             FrameworkElementFactory box = new FrameworkElementFactory(typeof(Border));
@@ -366,7 +371,9 @@ namespace Araton
         }
         public void OnRemove(Action remove)
         {
-            MouseRightButtonUp += (s, e) => { e.Handled = true; remove(); };
+            MenuItem item = new MenuItem { Header = T.S("Bu rengi sil", "Remove this colour"), InputGestureText = "Delete" };
+            item.Click += (s, e) => remove();
+            ContextMenu = new ContextMenu { Items = { item } };
             KeyDown += (s, e) => { if (e.Key == Key.Delete) { e.Handled = true; remove(); } };
         }
     }

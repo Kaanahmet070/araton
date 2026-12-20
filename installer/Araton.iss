@@ -18,7 +18,7 @@ DisableReadyPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.17763
+MinVersion=10.0.18362
 OutputDir=..\dist
 OutputBaseFilename=Araton-Setup-{#Version}
 SetupIconFile=..\src\Araton\araton.ico
@@ -67,6 +67,12 @@ begin
   Result := not FileExists(ExpandConstant('{localappdata}\Programs\Araton\Araton.exe'));
 end;
 
+// There is no separate Ready page, so the button that starts the installation has to say so.
+procedure CurPageChanged(Page: Integer);
+begin
+  if (Page = wpSelectTasks) or (Page = wpReady) then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+end;
+
 // A running copy gives the keyboard back before its file is replaced or removed.
 function Quit(const Exe: String): Boolean;
 var Code: Integer;
@@ -83,7 +89,7 @@ end;
 function InitializeUninstall: Boolean;
 begin
   Result := Quit(ExpandConstant('{app}\Araton.exe'));
-  if not Result then MsgBox(CustomMessage('Busy'), mbError, MB_OK);
+  if not Result then SuppressibleMsgBox(CustomMessage('Busy'), mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

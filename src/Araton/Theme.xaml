@@ -35,7 +35,7 @@
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-      <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+      <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
@@ -110,7 +110,7 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Rectangle Fill="Transparent"/></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="Slider">
-    <Setter Property="Background" Value="{StaticResource Line}"/>
+    <Setter Property="Background" Value="{StaticResource Edge}"/>
     <Setter Property="IsMoveToPointEnabled" Value="True"/>
     <Setter Property="Height" Value="26"/>
     <Setter Property="Cursor" Value="Hand"/>
