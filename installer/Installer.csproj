@@ -1,0 +1,5 @@
+<!-- Only fetches the Inno Setup compiler from nuget.org, so nobody has to install it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><PackageReference Include="Tools.InnoSetup" Version="6.4.3" GeneratePathProperty="true" ExcludeAssets="all" /></ItemGroup>
+  <Target Name="MakeSetup"><Exec Command="&quot;$(PkgTools_InnoSetup)\tools\ISCC.exe&quot; /Q /DVersion=$(Version) &quot;$(MSBuildProjectDirectory)\Araton.iss&quot;" /></Target>
+</Project>

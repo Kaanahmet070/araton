@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>Araton.Tests</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <Compile Include="..\src\Araton\Light.cs;..\src\Araton\Effects.cs;..\src\Araton\Settings.cs;..\src\Araton\Board.cs;..\src\Araton\Sensors.cs;..\src\Araton\Engine.cs" LinkBase="App" />
+  </ItemGroup>
+</Project>

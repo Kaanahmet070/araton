@@ -1,0 +1,49 @@
+# Every push is built and tested. Pushing a tag such as v1.2.0 also publishes that version.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./build.ps1
+      - name: The window opens
+        shell: bash
+        run: |
+          src/Araton/bin/Release/net48/Araton.exe --shot shot.png effects aurora &
+          wait $!
+          [ -s shot.png ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Araton
+          path: dist
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Araton
+          path: dist
+      - name: The tag, VERSION and CHANGELOG.md agree
+        run: |
+          v="$(tr -d '\r\n' < VERSION)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "VERSION says $v, the tag says $GITHUB_REF_NAME"; exit 1; }
+          awk -v h="## $v" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for $v"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Araton ${GITHUB_REF_NAME#v}" --notes-file notes.md

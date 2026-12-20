@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Araton</RootNamespace>
+    <AssemblyName>Araton</AssemblyName>
+    <Product>Araton</Product>
+    <Company>Araton</Company>
+    <AssemblyTitle>Araton</AssemblyTitle>
+    <Description>Keyboard light control for Monster laptops</Description>
+    <ApplicationIcon>araton.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <Resource Include="araton.ico" />
+    <!-- WPF is the interface; Windows Forms is only used for the tray icon -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+</Project>
